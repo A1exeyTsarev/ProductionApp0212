@@ -66,7 +66,7 @@ namespace ProductionApp
             // === Products → ProductHistory ===
             modelBuilder.Entity<ProductHistory>()
                 .HasOne(h => h.Product)
-                .WithMany(p => p.History)
+                .WithMany(p => p.HistoryEntries)
                 .HasForeignKey(h => h.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
 

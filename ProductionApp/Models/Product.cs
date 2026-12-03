@@ -23,7 +23,8 @@
 
             public ObservableCollection<ProductComponent> Components { get; set; } = new ObservableCollection<ProductComponent>();
             public ObservableCollection<ProductServiceWork> ServiceWorks { get; set; } = new ObservableCollection<ProductServiceWork>();
-            public ObservableCollection<ProductHistory> History { get; set; } = new ObservableCollection<ProductHistory>();
+            // Загружается отдельно (Include) — список пользователей, добавлявших/исправлявших изделие.
+            public List<ProductHistory> HistoryEntries { get; set; } = new List<ProductHistory>();
         }
     }
 

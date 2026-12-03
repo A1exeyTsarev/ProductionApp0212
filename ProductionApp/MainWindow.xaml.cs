@@ -1,17 +1,36 @@
 using Microsoft.EntityFrameworkCore;
 using ProductionApp.Models;
 using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace ProductionApp
 {
+    /// <summary>
+    /// Строка главной таблицы изделий (включая список авторов).
+    /// </summary>
+    public class ProductRow : INotifyPropertyChanged
+    {
+        public int ProductId { get; set; }
+        public string Name { get; set; } = "";
+        public DateTime ReceivedDate { get; set; }
+        public string SerialNumber { get; set; } = "";
+        public string Status { get; set; } = "";
+        public string Authors { get; set; } = "";
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
     public partial class MainWindow : Window
     {
         private const int ProductNameLimit = 200;
@@ -20,7 +39,7 @@ namespace ProductionApp
         private const int ServiceNameLimit = 250;
         private static readonly StringComparer ProductNames = StringComparer.Create(CultureInfo.GetCultureInfo("ru-RU"), true);
 
-        private List<Product>? _savedProducts;
+        private List<ProductRow>? _savedProducts;
         private DateTime? _dateFrom;
         private DateTime? _dateTo;
         private DatePicker? _invalidFilterDate;
@@ -30,6 +49,15 @@ namespace ProductionApp
         private bool _changesPending;
         private bool _validationActive;
         private User? _currentUser;
+
+        // Фильтрация таблицы по названиям изделий
+        private readonly HashSet<string> _selectedProductNames = new HashSet<string>();
+        private List<string> _allProductNames = new List<string>();
+        private bool _productFilterAllChecked = true;
+
+        // Страница «Регистрация нового пользователя»
+        private List<UserRow> _userRows = new List<UserRow>();
+        private bool _loadingUsers;
 
         public MainWindow()
         {
@@ -72,8 +100,13 @@ namespace ProductionApp
 
         private void LoadCurrentUser()
         {
-            using var db = App.GetDbContext();
-            _currentUser = db.Users.Include(user => user.Role).AsNoTracking().FirstOrDefault();
+            _currentUser = UserSession.Current;
+            if (_currentUser == null)
+            {
+                using var db = App.GetDbContext();
+                _currentUser = db.Users.Include(user => user.Role).AsNoTracking().FirstOrDefault();
+            }
+
             if (_currentUser == null)
             {
                 return;
@@ -81,21 +114,48 @@ namespace ProductionApp
 
             CurrentUserFullName.Text = $"ФИО: {_currentUser.FullName}";
             CurrentUserPosition.Text = $"Должность: {_currentUser.Position}";
+
+            bool isAdmin = _currentUser.Role != null &&
+                           _currentUser.Role.Name.Equals("Администратор", StringComparison.OrdinalIgnoreCase);
+            RegisterUserButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
+            ArchiveButton.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void HomeModules_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             bool compact = e.NewSize.Width < 665;
+
+            // Добавляем недостающую строку сетки, когда у админа видны дополнительные кнопки
+            int requiredRows = RegisterUserButton.Visibility == Visibility.Visible ? (compact ? 3 : 2) : 2;
+            while (HomeModules.RowDefinitions.Count < requiredRows)
+            {
+                HomeModules.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+
             RegisterButton.MinHeight = compact ? 44 : 66;
             NextStage.MinHeight = FutureSection.MinHeight = compact ? 32 : 66;
             NextStage.Padding = FutureSection.Padding = compact ? new Thickness(10, 5, 10, 5) : new Thickness(14, 10, 14, 10);
-            Grid.SetColumnSpan(RegisterButton, compact ? 6 : 2);
-            Grid.SetRow(NextStage, compact ? 1 : 0);
+
+            bool adminButtons = RegisterUserButton.Visibility == Visibility.Visible;
+            Grid.SetColumnSpan(RegisterButton, compact || adminButtons ? 6 : 2);
+            Grid.SetRow(NextStage, compact || adminButtons ? 1 : 0);
             Grid.SetColumn(NextStage, compact ? 0 : 2);
             Grid.SetColumnSpan(NextStage, compact ? 3 : 2);
-            Grid.SetRow(FutureSection, compact ? 1 : 0);
+            Grid.SetRow(FutureSection, compact || adminButtons ? 1 : 0);
             Grid.SetColumn(FutureSection, compact ? 3 : 4);
             Grid.SetColumnSpan(FutureSection, compact ? 3 : 2);
+
+            if (adminButtons)
+            {
+                // Для админа добавлены вторая и третья кнопки — переносим их на вторую строку
+                RegisterUserButton.MinHeight = ArchiveButton.MinHeight = compact ? 44 : 66;
+                Grid.SetRow(RegisterUserButton, 1);
+                Grid.SetColumn(RegisterUserButton, 0);
+                Grid.SetColumnSpan(RegisterUserButton, compact ? 6 : 2);
+                Grid.SetRow(ArchiveButton, compact ? 2 : 1);
+                Grid.SetColumn(ArchiveButton, compact ? 0 : 2);
+                Grid.SetColumnSpan(ArchiveButton, compact ? 6 : 2);
+            }
         }
 
         private void RegistrationFields_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -118,8 +178,177 @@ namespace ProductionApp
         private void RefreshProducts()
         {
             using var db = App.GetDbContext();
-            _savedProducts = db.Products.AsNoTracking().ToList();
+            var products = db.Products.AsNoTracking()
+                .Include(p => p.HistoryEntries)
+                    .ThenInclude(h => h.User)
+                .ToList();
+
+            _savedProducts = products.Select(p => new ProductRow
+            {
+                ProductId = p.ProductId,
+                Name = p.Name,
+                ReceivedDate = p.ReceivedDate,
+                SerialNumber = p.SerialNumber,
+                Status = p.Status,
+                Authors = BuildAuthorsList(db, p)
+            }).ToList();
+
+            RebuildProductFilterNames();
             SavedProductsPanel.Visibility = Visibility.Visible;
+            ApplyProductView();
+        }
+
+        // === Колонка «Кто добавил / изменял» ===
+        private static string BuildAuthorsList(AppDbContext db, Product product)
+        {
+            var names = new List<string>();
+            var seen = new HashSet<int>();
+
+            void AddName(string? name, int id)
+            {
+                if (!string.IsNullOrWhiteSpace(name) && seen.Add(id))
+                {
+                    names.Add(name);
+                }
+            }
+
+            if (product.CreatedByUserId is int creatorId)
+            {
+                var creator = db.Users.AsNoTracking().FirstOrDefault(u => u.Id == creatorId);
+                AddName(creator?.FullName, creatorId);
+            }
+
+            foreach (var entry in product.HistoryEntries.OrderBy(h => h.ChangedAt))
+            {
+                AddName(entry.User?.FullName, entry.UserId);
+            }
+
+            return string.Join(", ", names);
+        }
+
+        // === Фильтрация таблицы по названиям изделий ===
+        private void RebuildProductFilterNames()
+        {
+            var names = (_savedProducts ?? new List<ProductRow>())
+                .Select(item => item.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct()
+                .OrderBy(name => name, ProductNames)
+                .ToList();
+
+            _allProductNames = names;
+            _selectedProductNames.IntersectWith(names);
+            if (_selectedProductNames.Count == 0)
+            {
+                _productFilterAllChecked = true;
+            }
+
+            ProductFilterToggle.Content = _productFilterAllChecked || _selectedProductNames.Count == 0
+                ? "Все"
+                : $"Выбрано: {_selectedProductNames.Count}";
+        }
+
+        private void ProductFilter_DropOpened(object sender, RoutedEventArgs e)
+        {
+            ProductFilterMenu.IsOpen = true;
+        }
+
+        private void ProductFilter_DropClosed(object sender, RoutedEventArgs e)
+        {
+            ProductFilterMenu.IsOpen = false;
+        }
+
+        private void ProductFilterMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            ProductFilterList.Items.Clear();
+            foreach (var name in _allProductNames)
+            {
+                bool isChecked = _productFilterAllChecked || _selectedProductNames.Contains(name);
+                var check = new CheckBox
+                {
+                    Content = name,
+                    IsChecked = isChecked,
+                    Margin = new Thickness(2),
+                    Tag = name,
+                    ToolTip = name
+                };
+                check.Checked += ProductFilterItem_Changed;
+                check.Unchecked += ProductFilterItem_Unchanged;
+                ProductFilterList.Items.Add(check);
+            }
+
+            ProductFilterAll.Checked -= ProductFilterAll_Click;
+            ProductFilterAll.IsChecked = _productFilterAllChecked;
+            ProductFilterAll.Checked += ProductFilterAll_Click;
+        }
+
+        private void ProductFilterAll_Click(object sender, RoutedEventArgs e)
+        {
+            _productFilterAllChecked = ProductFilterAll.IsChecked == true;
+            _selectedProductNames.Clear();
+
+            ProductFilterToggle.Content = _productFilterAllChecked ? "Все" : "Ничего не выбрано";
+
+            foreach (var item in ProductFilterList.Items.OfType<CheckBox>())
+            {
+                item.Checked -= ProductFilterItem_Changed;
+                item.Unchecked -= ProductFilterItem_Unchanged;
+                item.IsChecked = _productFilterAllChecked;
+                item.Checked += ProductFilterItem_Changed;
+                item.Unchecked += ProductFilterItem_Unchanged;
+            }
+
+            ApplyProductView();
+        }
+
+        private void ProductFilterItem_Changed(object sender, RoutedEventArgs e)
+        {
+            if (sender is CheckBox { Tag: string name })
+            {
+                _selectedProductNames.Add(name);
+            }
+            UpdateProductFilterSelection();
+        }
+
+        private void ProductFilterItem_Unchanged(object sender, RoutedEventArgs e)
+        {
+            if (sender is CheckBox { Tag: string name })
+            {
+                _selectedProductNames.Remove(name);
+            }
+            UpdateProductFilterSelection();
+        }
+
+        private void UpdateProductFilterSelection()
+        {
+            bool all = _allProductNames.Count > 0 &&
+                       ProductFilterList.Items.OfType<CheckBox>().All(c => c.IsChecked == true);
+            if (all && !_productFilterAllChecked)
+            {
+                _productFilterAllChecked = true;
+                _selectedProductNames.Clear();
+                ProductFilterAll.Checked -= ProductFilterAll_Click;
+                ProductFilterAll.IsChecked = true;
+                ProductFilterAll.Checked += ProductFilterAll_Click;
+            }
+            else if (!all)
+            {
+                _productFilterAllChecked = false;
+                _selectedProductNames.Clear();
+                foreach (var item in ProductFilterList.Items.OfType<CheckBox>())
+                {
+                    if (item.IsChecked == true && item.Tag is string tag)
+                    {
+                        _selectedProductNames.Add(tag);
+                    }
+                }
+                ProductFilterAll.Checked -= ProductFilterAll_Click;
+                ProductFilterAll.IsChecked = false;
+                ProductFilterAll.Checked += ProductFilterAll_Click;
+            }
+
+            ProductFilterToggle.Content = _productFilterAllChecked ? "Все" :
+                (_selectedProductNames.Count == 0 ? "Ничего не выбрано" : $"Выбрано: {_selectedProductNames.Count}");
             ApplyProductView();
         }
 
@@ -132,7 +361,8 @@ namespace ProductionApp
 
             var products = _savedProducts.Where(item =>
                 (!_dateFrom.HasValue || item.ReceivedDate.Date >= _dateFrom.Value) &&
-                (!_dateTo.HasValue || item.ReceivedDate.Date <= _dateTo.Value));
+                (!_dateTo.HasValue || item.ReceivedDate.Date <= _dateTo.Value) &&
+                (_productFilterAllChecked || _selectedProductNames.Contains(item.Name)));
 
             var sorted = SortProducts.SelectedIndex switch
             {
