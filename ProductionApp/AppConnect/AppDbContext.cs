@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ProductionApp.Models;
-using ProductionApp.Models;
 
 namespace ProductionApp
 {
