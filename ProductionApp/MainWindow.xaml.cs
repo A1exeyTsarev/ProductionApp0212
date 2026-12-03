@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ProductionApp.Models;
 using System;
 using System.Collections.Generic;
@@ -161,18 +161,6 @@ namespace ProductionApp
         private void RegistrationFields_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             RegistrationFields.Columns = e.NewSize.Width < 665 ? 2 : 3;
-        }
-
-        private void RegistrationFooter_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            bool compact = e.NewSize.Width < 640;
-            RegistrationFooterLeft.Width = RegistrationFooterRight.Width = compact ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
-            RegistrationFooterCenter.Width = compact ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-            RegistrationFooterTop.Height = compact ? GridLength.Auto : new GridLength(0);
-            Grid.SetRow(RegistrationFooterStatus, compact ? 0 : 1);
-            Grid.SetColumn(RegistrationFooterStatus, compact ? 0 : 1);
-            Grid.SetColumnSpan(RegistrationFooterStatus, compact ? 3 : 1);
-            RegistrationFooterStatus.Margin = compact ? new Thickness(0, 0, 0, 8) : new Thickness(5, 0, 5, 0);
         }
 
         private void RefreshProducts()
@@ -465,6 +453,7 @@ namespace ProductionApp
                 var product = _editDb.Products
                     .Include(item => item.Components.OrderBy(component => component.Id))
                     .Include(item => item.ServiceWorks.OrderBy(work => work.Id))
+                    .Include(item => item.HistoryEntries)
                     .AsSplitQuery()
                     .FirstOrDefault(item => item.ProductId == selected.ProductId);
                 if (product != null)
@@ -675,6 +664,28 @@ namespace ProductionApp
                     _editDb.Products.Add(_product);
                 }
 
+                // Кто добавил / исправил изделие — автор и запись в историю
+                int? currentUserId = UserSession.Current?.Id ?? _currentUser?.Id;
+                if (currentUserId is int userId)
+                {
+                    if (_product.CreatedByUserId == null || _product.CreatedByUserId == 0)
+                    {
+                        _product.CreatedByUserId = userId;
+                    }
+
+                    var now = DateTime.Now;
+                    bool alreadyLogged = _product.HistoryEntries.Any(h => h.UserId == userId &&
+                        (now - h.ChangedAt).TotalMinutes < 1);
+                    if (!alreadyLogged)
+                    {
+                        _product.HistoryEntries.Add(new ProductHistory
+                        {
+                            UserId = userId,
+                            ChangedAt = now
+                        });
+                    }
+                }
+
                 _editDb.SaveChanges();
             }
             catch (Exception exception)
@@ -794,14 +805,134 @@ namespace ProductionApp
             HomePage.Visibility = page == HomePage ? Visibility.Visible : Visibility.Collapsed;
             RegistrationPage.Visibility = page == RegistrationPage ? Visibility.Visible : Visibility.Collapsed;
             ServicePage.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
+            UsersPage.Visibility = page == UsersPage ? Visibility.Visible : Visibility.Collapsed;
             PageTitle.Text = title;
             ServiceProduct.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
             BackButton.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
             BackButton.Content = "К регистрации";
         }
 
+        // === Страница «Регистрация нового пользователя» ===
+        private void RegisterUser_Click(object sender, RoutedEventArgs e)
+        {
+            LoadUsers();
+            ShowPage(UsersPage, "Регистрация нового пользователя");
+        }
+
+        private void BackFromUsers_Click(object sender, RoutedEventArgs e)
+        {
+            SaveUsersChanges();
+            ShowPage(HomePage, "Главная");
+            RefreshProducts();
+        }
+
+        private void Archive_Click(object sender, RoutedEventArgs e)
+        {
+            // Работа с архивом — раздел в разработке
+        }
+
+        private void LoadUsers()
+        {
+            _loadingUsers = true;
+            try
+            {
+                // Отписываемся от старых строк, чтобы изменения не сохранялись повторно
+                foreach (var row in _userRows)
+                {
+                    row.PropertyChanged -= UserRow_PropertyChanged;
+                }
+
+                using var db = App.GetDbContext();
+                var roles = db.Roles.AsNoTracking().OrderBy(r => r.Id).ToList();
+                var users = db.Users.AsNoTracking().Include(u => u.Role).OrderBy(u => u.FullName).ToList();
+
+                _userRows = users.Select(u => new UserRow
+                {
+                    Id = u.Id,
+                    FullName = u.FullName,
+                    Username = u.Username,
+                    Position = u.Position,
+                    Password = "",
+                    Status = UserRow.StatusToText(u.Status),
+                    Role = roles.FirstOrDefault(r => r.Id == (u.Role?.Id ?? u.RoleId)) ?? new Role(),
+                    AllRoles = roles
+                }).ToList();
+
+                foreach (var row in _userRows)
+                {
+                    row.PropertyChanged += UserRow_PropertyChanged;
+                }
+
+                UsersGrid.ItemsSource = _userRows;
+                UsersStatus.Text = "";
+            }
+            catch (Exception exception)
+            {
+                UsersStatus.Text = "Не удалось загрузить список пользователей. " +
+                                   exception.GetBaseException().Message;
+            }
+            finally
+            {
+                _loadingUsers = false;
+            }
+        }
+
+        private void UserRow_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (_loadingUsers || sender is not UserRow row || row.Id == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                using var db = App.GetDbContext();
+                var user = db.Users.FirstOrDefault(u => u.Id == row.Id);
+                if (user == null)
+                {
+                    return;
+                }
+
+                if (e.PropertyName == nameof(UserRow.Status))
+                {
+                    user.Status = UserRow.TextToStatus(row.Status);
+                }
+                else if (e.PropertyName == nameof(UserRow.Role) && row.Role != null && row.Role.Id != 0)
+                {
+                    user.RoleId = row.Role.Id;
+                }
+
+                db.SaveChanges();
+                UsersStatus.Text = "Изменения сохранены.";
+            }
+            catch (Exception exception)
+            {
+                UsersStatus.Text = "Не удалось сохранить изменения: " + exception.GetBaseException().Message;
+            }
+        }
+
+        private void SaveUsersChanges()
+        {
+            UsersGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+            UsersGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        }
+
+        private void AddUser_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new AddUserWindow { Owner = this };
+            if (dialog.ShowDialog() == true)
+            {
+                LoadUsers();
+                UsersStatus.Text = "Пользователь добавлен.";
+            }
+        }
+
         private void MainWindow_Closing(object? sender, CancelEventArgs e)
         {
+            if (UsersPage.Visibility == Visibility.Visible)
+            {
+                SaveUsersChanges();
+            }
             if (CanLeaveRegistration())
             {
                 CloseRegistration();

@@ -342,34 +342,21 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <Border Style="{StaticResource PanelSurface}" Padding="8">
-                    <Grid SizeChanged="RegistrationFooter_SizeChanged">
-                        <Grid.RowDefinitions>
-                            <RowDefinition x:Name="RegistrationFooterTop" Height="0" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="RegistrationFooterLeft" Width="Auto" />
-                            <ColumnDefinition x:Name="RegistrationFooterCenter" Width="*" />
-                            <ColumnDefinition x:Name="RegistrationFooterRight" Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="ServiceButton" Grid.Row="1" Content="Сервисные работы" Style="{StaticResource FooterButton}"
-                                Click="Service_Click" VerticalAlignment="Bottom" HorizontalAlignment="Left" />
-                        <StackPanel x:Name="RegistrationFooterStatus" Grid.Row="1" Grid.Column="1"
-                                    HorizontalAlignment="Center" Margin="5,0">
-                            <TextBlock Text="Статус" FontSize="14" FontWeight="Bold" Foreground="{StaticResource SecondaryText}" Margin="0,0,0,3" />
-                            <ComboBox x:Name="ProductStatus" Width="156" FontSize="14"
-                                      SelectionChanged="ProductStatus_Changed" AutomationProperties.Name="Статус заказа" />
-                        </StackPanel>
-                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal"
-                                    VerticalAlignment="Bottom" HorizontalAlignment="Right">
-                            <Button x:Name="CancelProductButton" Content="Отмена" Click="CancelRegistration_Click"
-                                    Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
-                            <Button x:Name="SaveProductButton" Content="Сохранить"
-                                    Style="{StaticResource FooterPrimaryButton}" Click="SaveProduct_Click" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ServiceButton" Content="Сервисные работы" Style="{StaticResource FooterButton}"
+                            Click="Service_Click" VerticalAlignment="Bottom" HorizontalAlignment="Left" />
+                    <StackPanel HorizontalAlignment="Center" Margin="8,0" VerticalAlignment="Bottom">
+                        <TextBlock Text="Статус" FontSize="14" FontWeight="Bold" Foreground="{StaticResource SecondaryText}" Margin="0,0,0,3" />
+                        <ComboBox x:Name="ProductStatus" Width="156" FontSize="14"
+                                  SelectionChanged="ProductStatus_Changed" AutomationProperties.Name="Статус заказа" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                        <Button x:Name="CancelProductButton" Content="Отмена" Click="CancelRegistration_Click"
+                                Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
+                        <Button x:Name="SaveProductButton" Content="Сохранить"
+                                Style="{StaticResource FooterPrimaryButton}" Click="SaveProduct_Click" />
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
         </Grid>
 
