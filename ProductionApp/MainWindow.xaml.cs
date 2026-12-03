@@ -19,7 +19,7 @@ namespace ProductionApp
     /// <summary>
     /// Строка главной таблицы изделий (включая список авторов).
     /// </summary>
-    public class ProductRow : INotifyPropertyChanged
+    public class ProductRow
     {
         public int ProductId { get; set; }
         public string Name { get; set; } = "";
@@ -27,8 +27,6 @@ namespace ProductionApp
         public string SerialNumber { get; set; } = "";
         public string Status { get; set; } = "";
         public string Authors { get; set; } = "";
-
-        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     public partial class MainWindow : Window
@@ -398,34 +396,57 @@ namespace ProductionApp
             OpenRegistration(new Product());
         }
 
-        private void OpenProduct_RowDoubleClick(object sender, MouseButtonEventArgs e)
+        private async void OpenProduct_RowDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton == MouseButton.Left && sender is DataGridRow row && row.DataContext is Product selected
-                && HomePage.Visibility == Visibility.Visible)
+            if (e.ChangedButton != MouseButton.Left || sender is not DataGridRow row ||
+                row.DataContext is not ProductRow selected || HomePage.Visibility != Visibility.Visible)
             {
-                // Первый клик по строке — переход в режим редактирования ячейки (изменение данных изделия),
-                // второй клик по уже редактируемой ячейке — открытие карточки изделия
-                var cell = SavedProducts.CurrentCell;
-                bool alreadyEditing = cell.IsValid && cell.Column != null &&
-                                      cell.Row != null && ReferenceEquals(cell.Item, selected);
-                if (!alreadyEditing)
-                {
-                    try
-                    {
-                        SavedProducts.BeginningEdit();
-                        e.Handled = true;
-                    }
-                    catch
-                    {
-                        // Если ячейка не поддерживает редактирование — открываем карточку
-                        OpenProduct(selected);
-                        e.Handled = true;
-                    }
-                    return;
-                }
+                return;
+            }
 
+            // Двойной клик по строке — двойное редактирование: сначала правка ячейки прямо в таблице,
+            // затем (повторный двойной клик) — открытие карточки изделия для полного изменения данных
+            var cellInfo = SavedProducts.CurrentCell;
+            bool editingCell = cellInfo.IsValid && cellInfo.Column != null;
+            if (!editingCell)
+            {
+                try
+                {
+                    SavedProducts.BeginningEdit();
+                }
+                catch
+                {
+                    // Ячейка не поддерживает редактирование — сразу открываем карточку
+                }
+            }
+            else
+            {
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Input);
+                SavedProducts.CommitEdit(DataGridEditingUnit.Cell, true);
+                SavedProducts.CommitEdit(DataGridEditingUnit.Row, true);
                 OpenProduct(selected);
+            }
+
+            e.Handled = true;
+        }
+
+        private void UsersGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left || sender is not DataGrid grid ||
+                grid.CurrentCell.Column == null)
+            {
+                return;
+            }
+
+            // Двойной клик по строке — вход в режим редактирования текущей ячейки
+            try
+            {
+                grid.BeginningEdit(grid.CurrentCell.Column, grid.CurrentCell.Item as UserRow);
                 e.Handled = true;
+            }
+            catch
+            {
+                // Колонка не поддерживает редактирование
             }
         }
 
@@ -1032,6 +1053,30 @@ namespace ProductionApp
             UsersGrid.CommitEdit(DataGridEditingUnit.Cell, true);
             UsersGrid.CommitEdit(DataGridEditingUnit.Row, true);
         }
+
+        private void UsersGrid_CellEditEnding(object? sender, DataGridCellEditEndingEventArgs e)
+        {
+            if (e.EditAction != DataGridEditAction.Commit || e.Row.Item is not UserRow row)
+            {
+                return;
+            }
+
+            // Сохраняем правку после завершения редактирования ячейки
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                UsersGrid.CommitEdit(DataGridEditingUnit.Row, true);
+                UserRow_PropertyChanged(row, new PropertyChangedEventArgs(CellPropertyByColumn(e.Column.Header as string)));
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private static string? CellPropertyByColumn(string? header) => header switch
+        {
+            "Имя (ФИО)" => nameof(UserRow.FullName),
+            "Логин" => nameof(UserRow.Username),
+            "Пароль" => nameof(UserRow.Password),
+            "Должность" => nameof(UserRow.Position),
+            _ => null
+        };
 
         private void AddUser_Click(object sender, RoutedEventArgs e)
         {

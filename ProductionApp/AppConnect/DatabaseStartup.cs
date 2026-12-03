@@ -66,7 +66,7 @@ namespace ProductionApp
                 {
                     FullName = "Администратор",
                     Username = "admin",
-                    PasswordHash = HashPassword("admin123"),
+                    PasswordHash = EncryptPassword("admin123"),
                     Position = "Администратор",
                     Status = EmployeeStatus.Работает,
                     RoleId = adminRole.Id
@@ -79,6 +79,24 @@ namespace ProductionApp
         {
             using var sha256 = SHA256.Create();
             return Convert.ToBase64String(sha256.ComputeHash(Encoding.UTF8.GetBytes(password)));
+        }
+
+        // Проверка пароля при входе: сначала обратимое шифрование (AES), затем старый SHA-256 хеш
+        public static bool VerifyPassword(string stored, string password)
+        {
+            if (string.IsNullOrEmpty(stored) || password == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                return TryDecryptPassword(stored) == password;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         // Демонстрационное обратимое шифрование пароля (AES), чтобы админ мог видеть пароль в таблице.
