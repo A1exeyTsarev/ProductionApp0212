@@ -62,7 +62,7 @@ namespace ProductionApp
                     FullName = fullName,
                     Position = position,
                     Username = login,
-                    PasswordHash = DatabaseStartup.HashPassword(password),
+                    PasswordHash = DatabaseStartup.EncryptPassword(password),
                     Status = EmployeeStatus.Работает,
                     RoleId = role.Id
                 };

@@ -81,6 +81,70 @@ namespace ProductionApp
             return Convert.ToBase64String(sha256.ComputeHash(Encoding.UTF8.GetBytes(password)));
         }
 
+        // Демонстрационное обратимое шифрование пароля (AES), чтобы админ мог видеть пароль в таблице.
+        private static readonly byte[] AesKey =
+            Encoding.UTF8.GetBytes("ProductionApp!2026_SecretKey1234"); // 32 байта — AES-256
+
+        public static string EncryptPassword(string password)
+        {
+            using var aes = Aes.Create();
+            aes.Key = AesKey;
+            aes.Mode = CipherMode.CBC;
+            aes.GenerateIV();
+            byte[] plain = Encoding.UTF8.GetBytes(password);
+            // Ручное заполнение PKCS7 (TransformFinalBlock не выполняет его повторно при кратной длине)
+            int blockSize = aes.BlockSize / 8;
+            int pad = blockSize - (plain.Length % blockSize);
+            Array.Resize(ref plain, plain.Length + pad);
+            for (int i = plain.Length - pad; i < plain.Length; i++)
+            {
+                plain[i] = (byte)pad;
+            }
+
+            using var encryptor = aes.CreateEncryptor();
+            byte[] cipher = encryptor.TransformFinalBlock(plain, 0, plain.Length);
+            byte[] result = new byte[aes.IV.Length + cipher.Length];
+            Buffer.BlockCopy(aes.IV, 0, result, 0, aes.IV.Length);
+            Buffer.BlockCopy(cipher, 0, result, aes.IV.Length, cipher.Length);
+            return Convert.ToBase64String(result);
+        }
+
+        public static string TryDecryptPassword(string stored)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(stored))
+                {
+                    return "";
+                }
+
+                byte[] data = Convert.FromBase64String(stored);
+                using var aes = Aes.Create();
+                aes.Key = AesKey;
+                aes.Mode = CipherMode.CBC;
+                int ivLength = aes.IV.Length;
+                if (data.Length <= ivLength)
+                {
+                    return ""; // хеш SHA-256 — не расшифровывается
+                }
+
+                aes.IV = data[..ivLength];
+                using var decryptor = aes.CreateDecryptor();
+                byte[] plain = decryptor.TransformFinalBlock(data, ivLength, data.Length - ivLength);
+                int pad = plain[^1];
+                if (pad <= 0 || pad > plain.Length)
+                {
+                    return "";
+                }
+
+                return Encoding.UTF8.GetString(plain[..^pad]);
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
         // === Твоя логика attach — без изменений ===
         private static async Task AttachExistingFilesAsync(SqlConnection master)
         {

@@ -123,39 +123,10 @@ namespace ProductionApp
 
         private void HomeModules_SizeChanged(object sender, SizeChangedEventArgs e)
         {
+            // Кнопки всегда одинаковые: слева — регистрация изделия, по центру — регистрация пользователя, справа — архив
             bool compact = e.NewSize.Width < 665;
-
-            // Добавляем недостающую строку сетки, когда у админа видны дополнительные кнопки
-            int requiredRows = RegisterUserButton.Visibility == Visibility.Visible ? (compact ? 3 : 2) : 2;
-            while (HomeModules.RowDefinitions.Count < requiredRows)
-            {
-                HomeModules.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            }
-
-            RegisterButton.MinHeight = compact ? 44 : 66;
-            NextStage.MinHeight = FutureSection.MinHeight = compact ? 32 : 66;
-            NextStage.Padding = FutureSection.Padding = compact ? new Thickness(10, 5, 10, 5) : new Thickness(14, 10, 14, 10);
-
-            bool adminButtons = RegisterUserButton.Visibility == Visibility.Visible;
-            Grid.SetColumnSpan(RegisterButton, compact || adminButtons ? 6 : 2);
-            Grid.SetRow(NextStage, compact || adminButtons ? 1 : 0);
-            Grid.SetColumn(NextStage, compact ? 0 : 2);
-            Grid.SetColumnSpan(NextStage, compact ? 3 : 2);
-            Grid.SetRow(FutureSection, compact || adminButtons ? 1 : 0);
-            Grid.SetColumn(FutureSection, compact ? 3 : 4);
-            Grid.SetColumnSpan(FutureSection, compact ? 3 : 2);
-
-            if (adminButtons)
-            {
-                // Для админа добавлены вторая и третья кнопки — переносим их на вторую строку
-                RegisterUserButton.MinHeight = ArchiveButton.MinHeight = compact ? 44 : 66;
-                Grid.SetRow(RegisterUserButton, 1);
-                Grid.SetColumn(RegisterUserButton, 0);
-                Grid.SetColumnSpan(RegisterUserButton, compact ? 6 : 2);
-                Grid.SetRow(ArchiveButton, compact ? 2 : 1);
-                Grid.SetColumn(ArchiveButton, compact ? 0 : 2);
-                Grid.SetColumnSpan(ArchiveButton, compact ? 6 : 2);
-            }
+            double minHeight = compact ? 44 : 66;
+            RegisterButton.MinHeight = RegisterUserButton.MinHeight = ArchiveButton.MinHeight = minHeight;
         }
 
         private void RegistrationFields_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -238,15 +209,16 @@ namespace ProductionApp
 
         private void ProductFilter_DropOpened(object sender, RoutedEventArgs e)
         {
-            ProductFilterMenu.IsOpen = true;
+            PopulateProductFilterList();
+            ProductFilterPopup.IsOpen = true;
         }
 
         private void ProductFilter_DropClosed(object sender, RoutedEventArgs e)
         {
-            ProductFilterMenu.IsOpen = false;
+            ProductFilterPopup.IsOpen = false;
         }
 
-        private void ProductFilterMenu_Opened(object sender, RoutedEventArgs e)
+        private void PopulateProductFilterList()
         {
             ProductFilterList.Items.Clear();
             foreach (var name in _allProductNames)
@@ -428,11 +400,132 @@ namespace ProductionApp
 
         private void OpenProduct_RowDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton == MouseButton.Left && sender is DataGridRow { DataContext: Product selected }
+            if (e.ChangedButton == MouseButton.Left && sender is DataGridRow row && row.DataContext is Product selected
                 && HomePage.Visibility == Visibility.Visible)
             {
+                // Первый клик по строке — переход в режим редактирования ячейки (изменение данных изделия),
+                // второй клик по уже редактируемой ячейке — открытие карточки изделия
+                var cell = SavedProducts.CurrentCell;
+                bool alreadyEditing = cell.IsValid && cell.Column != null &&
+                                      cell.Row != null && ReferenceEquals(cell.Item, selected);
+                if (!alreadyEditing)
+                {
+                    try
+                    {
+                        SavedProducts.BeginningEdit();
+                        e.Handled = true;
+                    }
+                    catch
+                    {
+                        // Если ячейка не поддерживает редактирование — открываем карточку
+                        OpenProduct(selected);
+                        e.Handled = true;
+                    }
+                    return;
+                }
+
                 OpenProduct(selected);
                 e.Handled = true;
+            }
+        }
+
+        private void SavedProducts_BeginningEdit(object? sender, System.Windows.Controls.DataGridBeginningEditEventArgs e)
+        {
+            // Колонка «Кто добавил / изменял» — только для чтения
+            if (e.Column.Header as string == "Кто добавил / изменял")
+            {
+                e.Cancel = true;
+            }
+        }
+
+        private async void SavedProducts_CellEditEnding(object? sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
+        {
+            if (e.EditAction != System.Windows.Controls.DataGridEditAction.Commit ||
+                e.Row.Item is not ProductRow row || e.Column.Header as string is not string header)
+            {
+                return;
+            }
+
+            await Dispatcher.BeginInvoke(new Action(() => SaveProductRowEdit(row, header)),
+                System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        private void SaveProductRowEdit(ProductRow row, string header)
+        {
+            try
+            {
+                using var db = App.GetDbContext();
+                var product = db.Products.FirstOrDefault(p => p.ProductId == row.ProductId);
+                if (product == null)
+                {
+                    return;
+                }
+
+                string newValue = header switch
+                {
+                    "Название изделия" => row.Name.Trim(),
+                    "Серийный номер" => row.SerialNumber.Trim(),
+                    "Статус" => row.Status.Trim(),
+                    _ => ""
+                };
+
+                if (header == "Дата")
+                {
+                    product.ReceivedDate = row.ReceivedDate;
+                }
+                else if (header == "Название изделия")
+                {
+                    if (string.IsNullOrEmpty(newValue))
+                    {
+                        HomeStatus.Text = "Название изделия не может быть пустым.";
+                        RefreshProducts();
+                        return;
+                    }
+                    product.Name = newValue.Length > ProductNameLimit ? newValue[..ProductNameLimit] : newValue;
+                }
+                else if (header == "Серийный номер")
+                {
+                    product.SerialNumber = newValue.Length > SerialNumberLimit ? newValue[..SerialNumberLimit] : newValue;
+                }
+                else if (header == "Статус")
+                {
+                    if (!string.IsNullOrEmpty(newValue))
+                    {
+                        product.Status = newValue;
+                    }
+                }
+                else
+                {
+                    return;
+                }
+
+                AddHistoryEntry(db, product.ProductId);
+                db.SaveChanges();
+                HomeStatus.Text = "";
+                RefreshProducts();
+            }
+            catch (Exception exception)
+            {
+                HomeStatus.Text = "Не удалось сохранить изменения: " + exception.GetBaseException().Message;
+                RefreshProducts();
+            }
+        }
+
+        private void AddHistoryEntry(AppDbContext db, int productId)
+        {
+            int userId = _currentUser?.Id ?? 0;
+            if (userId == 0)
+            {
+                return;
+            }
+
+            var now = DateTime.Now;
+            bool recentlyAdded = db.ProductHistories.Any(h => h.ProductId == productId &&
+                                                              h.UserId == userId &&
+                                                              h.ChangedAt >= now.AddMinutes(-1));
+            if (!recentlyAdded)
+            {
+                db.ProductHistories.Add(new ProductHistory { UserId = userId, ProductId = productId, ChangedAt = now });
             }
         }
 
@@ -806,6 +899,7 @@ namespace ProductionApp
             RegistrationPage.Visibility = page == RegistrationPage ? Visibility.Visible : Visibility.Collapsed;
             ServicePage.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
             UsersPage.Visibility = page == UsersPage ? Visibility.Visible : Visibility.Collapsed;
+            ArchivePage.Visibility = page == ArchivePage ? Visibility.Visible : Visibility.Collapsed;
             PageTitle.Text = title;
             ServiceProduct.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
             BackButton.Visibility = page == ServicePage ? Visibility.Visible : Visibility.Collapsed;
@@ -828,7 +922,13 @@ namespace ProductionApp
 
         private void Archive_Click(object sender, RoutedEventArgs e)
         {
-            // Работа с архивом — раздел в разработке
+            ShowPage(ArchivePage, "Работа с архивом");
+        }
+
+        private void BackFromArchive_Click(object sender, RoutedEventArgs e)
+        {
+            ShowPage(HomePage, "Главная");
+            RefreshProducts();
         }
 
         private void LoadUsers()
@@ -852,7 +952,7 @@ namespace ProductionApp
                     FullName = u.FullName,
                     Username = u.Username,
                     Position = u.Position,
-                    Password = "",
+                    Password = DatabaseStartup.TryDecryptPassword(u.PasswordHash),
                     Status = UserRow.StatusToText(u.Status),
                     Role = roles.FirstOrDefault(r => r.Id == (u.Role?.Id ?? u.RoleId)) ?? new Role(),
                     AllRoles = roles
@@ -900,6 +1000,22 @@ namespace ProductionApp
                 else if (e.PropertyName == nameof(UserRow.Role) && row.Role != null && row.Role.Id != 0)
                 {
                     user.RoleId = row.Role.Id;
+                }
+                else if (e.PropertyName == nameof(UserRow.FullName) && !string.IsNullOrWhiteSpace(row.FullName))
+                {
+                    user.FullName = row.FullName.Trim();
+                }
+                else if (e.PropertyName == nameof(UserRow.Username) && !string.IsNullOrWhiteSpace(row.Username))
+                {
+                    user.Username = row.Username.Trim();
+                }
+                else if (e.PropertyName == nameof(UserRow.Position))
+                {
+                    user.Position = row.Position?.Trim() ?? "";
+                }
+                else if (e.PropertyName == nameof(UserRow.Password) && !string.IsNullOrEmpty(row.Password))
+                {
+                    user.PasswordHash = DatabaseStartup.EncryptPassword(row.Password);
                 }
 
                 db.SaveChanges();
