@@ -52,41 +52,23 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid x:Name="HomeModules" SizeChanged="HomeModules_SizeChanged" Margin="0,0,-8,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Button x:Name="RegisterButton" Grid.ColumnSpan="2" Margin="0,0,8,8" MinHeight="66"
+            <UniformGrid x:Name="HomeModules" Rows="1" Columns="3" SizeChanged="HomeModules_SizeChanged" Margin="0,0,-8,0">
+                <Button x:Name="RegisterButton" Margin="0,0,8,8" MinHeight="66"
                         Style="{StaticResource PrimaryButton}" Click="Register_Click" IsEnabled="False"
                         AutomationProperties.Name="Регистрация изделия">
                     <TextBlock Text="Регистрация изделия" TextWrapping="Wrap" />
                 </Button>
-                <Border x:Name="NextStage" Grid.Column="2" Grid.ColumnSpan="2" Style="{StaticResource FutureModule}">
-                    <TextBlock Text="В разработке" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <Border x:Name="FutureSection" Grid.Column="4" Grid.ColumnSpan="2" Style="{StaticResource FutureModule}">
-                    <TextBlock Text="В разработке" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <Button x:Name="RegisterUserButton" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,8,8" MinHeight="66"
+                <Button x:Name="RegisterUserButton" Margin="0,0,8,8" MinHeight="66"
                         Style="{StaticResource PrimaryButton}" Click="RegisterUser_Click" Visibility="Collapsed"
                         AutomationProperties.Name="Регистрация нового пользователя">
                     <TextBlock Text="Регистрация нового пользователя" TextWrapping="Wrap" />
                 </Button>
-                <Button x:Name="ArchiveButton" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Margin="0,0,8,8" MinHeight="66"
+                <Button x:Name="ArchiveButton" Margin="0,0,8,8" MinHeight="66"
                         Style="{StaticResource PrimaryButton}" Click="Archive_Click" Visibility="Collapsed"
-                        IsEnabled="False" AutomationProperties.Name="Работа с архивом">
+                        AutomationProperties.Name="Работа с архивом">
                     <TextBlock Text="Работа с архивом" TextWrapping="Wrap" />
                 </Button>
-            </Grid>
+            </UniformGrid>
             <DockPanel Grid.Row="2" Margin="0,8,0,4">
                 <DockPanel.Style>
                     <Style TargetType="DockPanel">
@@ -131,30 +113,54 @@
                     </ComboBox>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                         <TextBlock Text="Изделия:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <Popup x:Name="ProductFilterPopup" Placement="Bottom" StaysOpen="False"
+                               AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Background="White" BorderBrush="{StaticResource Outline}" BorderThickness="1"
+                                    CornerRadius="4" Padding="6" MinWidth="240" MaxHeight="320">
+                                <DockPanel>
+                                    <CheckBox x:Name="ProductFilterAll" Content="Все" FontWeight="Bold" DockPanel.Dock="Top"
+                                              IsChecked="True" Margin="2,2,2,6" Click="ProductFilterAll_Click" />
+                                    <Separator DockPanel.Dock="Top" Margin="0,0,0,4" />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ProductFilterList" />
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </Popup>
                         <ToggleButton x:Name="ProductFilterToggle" Content="Все" MinHeight="34" Padding="10,4"
+                                      AutomationProperties.Name="Фильтр по названию изделий"
                                       Checked="ProductFilter_DropOpened" Unchecked="ProductFilter_DropClosed">
-                            <ToggleButton.ContextMenu>
-                                <ContextMenu x:Name="ProductFilterMenu" StaysOpen="True"
-                                             Opened="ProductFilterMenu_Opened" Placement="Bottom"
-                                             HorizontalOffset="-120">
-                                    <StackPanel MaxHeight="300">
-                                        <CheckBox x:Name="ProductFilterAll" Content="Все" FontWeight="Bold"
-                                                  IsChecked="True" Margin="2"
-                                                  Click="ProductFilterAll_Click" />
-                                        <Separator Margin="0,4" />
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="250">
-                                            <ItemsControl x:Name="ProductFilterList" />
-                                        </ScrollViewer>
-                                    </StackPanel>
-                                </ContextMenu>
-                            </ToggleButton.ContextMenu>
+                            <ToggleButton.Resources>
+                                <ControlTemplate x:Key="FilterToggleTemplate" TargetType="ToggleButton">
+                                    <Border Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ContentPresenter Grid.Column="0" VerticalAlignment="Center"
+                                                              HorizontalAlignment="Left" />
+                                            <Path Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                  Fill="{StaticResource SecondaryText}"
+                                                  Data="M 0 0 L 8 0 L 4 5 Z" />
+                                        </Grid>
+                                    </Border>
+                                </ControlTemplate>
+                            </ToggleButton.Resources>
+                            <ToggleButton.Template>
+                                <StaticResource ResourceKey="FilterToggleTemplate" />
+                            </ToggleButton.Template>
                         </ToggleButton>
                     </StackPanel>
                 </WrapPanel>
-                <DataGrid x:Name="SavedProducts" AutoGenerateColumns="False" IsReadOnly="True"
+                <DataGrid x:Name="SavedProducts" AutoGenerateColumns="False" IsReadOnly="False"
                           CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
                           CanUserResizeRows="False" CanUserSortColumns="False" SelectionMode="Single"
                           HeadersVisibility="Column" GridLinesVisibility="All" RowHeight="36" FontSize="14"
+                          BeginningEdit="SavedProducts_BeginningEdit" CellEditEnding="SavedProducts_CellEditEnding"
                           Background="White" BorderBrush="{StaticResource Outline}"
                           HorizontalGridLinesBrush="{StaticResource Outline}" VerticalGridLinesBrush="{StaticResource Outline}"
                           ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -205,13 +211,19 @@
                         </DataGridTextColumn>
                         <DataGridTextColumn Header="Статус" Binding="{Binding Status}" Width="145"
                                             ElementStyle="{StaticResource TableText}" />
-                        <DataGridTextColumn Header="Кто добавил / изменял" Binding="{Binding Authors}" Width="*" MinWidth="150">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource TableTextLeft}">
-                                    <Setter Property="ToolTip" Value="{Binding Authors}" />
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Header="Кто добавил / изменял" Width="*" MinWidth="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Authors}" Style="{StaticResource TableTextLeft}"
+                                               ToolTip="{Binding Authors}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Authors}" Style="{StaticResource TableTextLeft}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>
@@ -238,15 +250,13 @@
                       Background="White" BorderBrush="{StaticResource Outline}"
                       HorizontalGridLinesBrush="{StaticResource Outline}" VerticalGridLinesBrush="{StaticResource Outline}"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      CellEditEnding="UsersGrid_CellEditEnding"
                       AutomationProperties.Name="Список пользователей">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Имя (ФИО)" Binding="{Binding FullName}" Width="2*" MinWidth="150" IsReadOnly="True">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource TableTextLeft}" />
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
-                    <DataGridTextColumn Header="Логин" Binding="{Binding Username}" Width="*" MinWidth="100" IsReadOnly="True" />
-                    <DataGridTextColumn Header="Пароль" Binding="{Binding Password}" Width="*" MinWidth="100" IsReadOnly="True" />
+                    <DataGridTextColumn Header="Имя (ФИО)" Binding="{Binding FullName}" Width="2*" MinWidth="150" />
+                    <DataGridTextColumn Header="Логин" Binding="{Binding Username}" Width="*" MinWidth="100" />
+                    <DataGridTextColumn Header="Пароль" Binding="{Binding Password}" Width="*" MinWidth="100" />
+                    <DataGridTextColumn Header="Должность" Binding="{Binding Position}" Width="*" MinWidth="120" />
                     <DataGridTemplateColumn Header="Статус работника" Width="*" MinWidth="130">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -268,6 +278,15 @@
                     </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
+        </Grid>
+
+        <Grid x:Name="ArchivePage" Grid.Row="1" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Раздел «Работа с архивом» находится в разработке."
+                           Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,0,0,16" />
+                <Button x:Name="BackFromArchiveButton" Content="На главную" HorizontalAlignment="Center"
+                        Style="{StaticResource PrimaryButton}" Click="BackFromArchive_Click" MinWidth="160" MinHeight="44" />
+            </StackPanel>
         </Grid>
 
         <Grid x:Name="RegistrationPage" Grid.Row="1" Visibility="Collapsed">

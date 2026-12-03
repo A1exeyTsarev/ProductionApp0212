@@ -42,7 +42,7 @@ namespace ProductionApp
                     .Include(u => u.Role)
                     .AsNoTracking()
                     .FirstOrDefault(u => u.Username == login &&
-                                         u.PasswordHash == DatabaseStartup.HashPassword(password));
+                                         DatabaseStartup.VerifyPassword(u.PasswordHash, password));
 
                 if (user == null)
                 {
