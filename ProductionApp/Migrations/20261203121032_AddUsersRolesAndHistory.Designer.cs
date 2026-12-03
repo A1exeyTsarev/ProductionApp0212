@@ -220,7 +220,7 @@ namespace ProductionApp.Migrations
             modelBuilder.Entity("ProductionApp.Models.ProductHistory", b =>
                 {
                     b.HasOne("ProductionApp.Models.Product", "Product")
-                        .WithMany("History")
+                        .WithMany("HistoryEntries")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -260,7 +260,7 @@ namespace ProductionApp.Migrations
                 {
                     b.Navigation("Components");
 
-                    b.Navigation("History");
+                    b.Navigation("HistoryEntries");
 
                     b.Navigation("ServiceWorks");
                 });
