@@ -29,6 +29,7 @@ namespace ProductionApp
         private string _originalActPath = "";
         private bool _changesPending;
         private bool _validationActive;
+        private User? _currentUser;
 
         public MainWindow()
         {
@@ -56,6 +57,7 @@ namespace ProductionApp
             {
                 using var db = App.GetDbContext();
                 await DatabaseStartup.InitializeAsync(db);
+                LoadCurrentUser();
                 RefreshProducts();
                 RegisterButton.IsEnabled = true;
             }
@@ -66,6 +68,19 @@ namespace ProductionApp
                 DatabaseDetails.Visibility = Visibility.Visible;
                 RetryDatabaseButton.Visibility = Visibility.Visible;
             }
+        }
+
+        private void LoadCurrentUser()
+        {
+            using var db = App.GetDbContext();
+            _currentUser = db.Users.Include(user => user.Role).AsNoTracking().FirstOrDefault();
+            if (_currentUser == null)
+            {
+                return;
+            }
+
+            CurrentUserFullName.Text = $"ФИО: {_currentUser.FullName}";
+            CurrentUserPosition.Text = $"Должность: {_currentUser.Position}";
         }
 
         private void HomeModules_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -372,6 +387,7 @@ namespace ProductionApp
                 ? $"Компоненты ({_product.Components.Count}), работы ({_product.ServiceWorks.Count})"
                 : null;
         }
+
         private void SaveProduct_Click(object sender, RoutedEventArgs e)
         {
             if (_editDb == null)

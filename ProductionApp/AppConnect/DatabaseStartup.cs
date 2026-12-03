@@ -1,7 +1,11 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using ProductionApp.Models;
 using System;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace ProductionApp
@@ -16,10 +20,10 @@ namespace ProductionApp
                 || settings.AttachDBFilename.Length > 0)
             {
                 await db.Database.MigrateAsync();
+                await SeedAsync(db);
                 return;
             }
 
-            // Один запуск проверяет файлы и применяет миграции. Закрытие сеанса освобождает блокировку.
             settings.InitialCatalog = "master";
             settings.Pooling = false;
             await using var master = new SqlConnection(settings.ConnectionString);
@@ -38,8 +42,46 @@ namespace ProductionApp
 
             await AttachExistingFilesAsync(master);
             await db.Database.MigrateAsync();
+            await SeedAsync(db);
         }
 
+        // === Сид данных: роли + админ по умолчанию ===
+        private static async Task SeedAsync(AppDbContext db)
+        {
+            if (!await db.Roles.AnyAsync())
+            {
+                db.Roles.AddRange(
+                    new Role { Name = "Администратор" },
+                    new Role { Name = "Мастер" },
+                    new Role { Name = "Оператор" }
+                );
+                await db.SaveChangesAsync();
+            }
+
+            if (!await db.Users.AnyAsync())
+            {
+                var adminRole = await db.Roles.FirstAsync(r => r.Name == "Администратор");
+
+                db.Users.Add(new User
+                {
+                    FullName = "Администратор",
+                    Username = "admin",
+                    PasswordHash = HashPassword("admin123"),
+                    Position = "Администратор",
+                    Status = EmployeeStatus.Работает,
+                    RoleId = adminRole.Id
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        public static string HashPassword(string password)
+        {
+            using var sha256 = SHA256.Create();
+            return Convert.ToBase64String(sha256.ComputeHash(Encoding.UTF8.GetBytes(password)));
+        }
+
+        // === Твоя логика attach — без изменений ===
         private static async Task AttachExistingFilesAsync(SqlConnection master)
         {
             using var command = master.CreateCommand();

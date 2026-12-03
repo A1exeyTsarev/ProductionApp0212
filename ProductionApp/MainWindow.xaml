@@ -12,11 +12,24 @@
         </Grid.RowDefinitions>
 
         <Grid Margin="0,0,0,18">
-            <StackPanel>
-                <TextBlock x:Name="PageTitle" Text="Главная" Style="{StaticResource Heading}" />
+            <!-- Пользователь: строго по левому краю, без отступа -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top">
+                <TextBlock x:Name="CurrentUserFullName" FontSize="12" FontWeight="Normal"
+                   HorizontalAlignment="Left" TextAlignment="Left"
+                   TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CurrentUserPosition" FontSize="12" FontWeight="Normal"
+                   HorizontalAlignment="Left" TextAlignment="Left"
+                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <!-- Заголовок: по центру окна -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top">
+                <TextBlock x:Name="PageTitle" Text="Главная" Style="{StaticResource Heading}"
+                   HorizontalAlignment="Center" TextAlignment="Center" />
                 <TextBlock x:Name="ServiceProduct" TextTrimming="CharacterEllipsis"
-                           FontSize="14" Foreground="{StaticResource SecondaryText}"
-                           Margin="0,5,0,0" MaxWidth="640" Visibility="Collapsed" />
+                   FontSize="14" Foreground="{StaticResource SecondaryText}"
+                   HorizontalAlignment="Center" TextAlignment="Center"
+                   Margin="0,5,0,0" MaxWidth="640" Visibility="Collapsed" />
             </StackPanel>
         </Grid>
 
@@ -162,59 +175,59 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <ScrollViewer x:Name="RegistrationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <StackPanel>
-                <UniformGrid x:Name="RegistrationFields" Columns="3" SizeChanged="RegistrationFields_SizeChanged"
+                <StackPanel>
+                    <UniformGrid x:Name="RegistrationFields" Columns="3" SizeChanged="RegistrationFields_SizeChanged"
                              Margin="-5,0,-5,0">
-                    <Button x:Name="NameFieldButton" Style="{StaticResource FieldButton}" Tag="Name"
+                        <Button x:Name="NameFieldButton" Style="{StaticResource FieldButton}" Tag="Name"
                             Click="EditField_Click" AutomationProperties.Name="Название изделия">
-                        <StackPanel>
-                            <TextBlock Text="Название изделия" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="NamePreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Название изделия" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="NamePreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="SerialFieldButton" Style="{StaticResource FieldButton}" Tag="Serial"
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SerialFieldButton" Style="{StaticResource FieldButton}" Tag="Serial"
                             Click="EditField_Click" AutomationProperties.Name="Серийный номер">
-                        <StackPanel>
-                            <TextBlock Text="Серийный номер" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="SerialPreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Серийный номер" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="SerialPreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="DateFieldButton" Style="{StaticResource FieldButton}" Tag="Date"
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DateFieldButton" Style="{StaticResource FieldButton}" Tag="Date"
                             Click="EditField_Click" AutomationProperties.Name="Дата поступления">
-                        <StackPanel>
-                            <TextBlock Text="Дата поступления" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="DatePreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Дата поступления" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="DatePreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="MalfunctionFieldButton" Style="{StaticResource FieldButton}" Tag="Malfunction"
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="MalfunctionFieldButton" Style="{StaticResource FieldButton}" Tag="Malfunction"
                             Click="EditField_Click" AutomationProperties.Name="Описание неисправности со слов заказчика">
-                        <StackPanel>
-                            <TextBlock Text="Описание неисправности со слов заказчика" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="MalfunctionPreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Описание неисправности со слов заказчика" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="MalfunctionPreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="InspectionFieldButton" Style="{StaticResource FieldButton}" Tag="Inspection"
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="InspectionFieldButton" Style="{StaticResource FieldButton}" Tag="Inspection"
                             Click="EditField_Click" AutomationProperties.Name="Внешний осмотр">
-                        <StackPanel>
-                            <TextBlock Text="Внешний осмотр" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="InspectionPreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Внешний осмотр" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="InspectionPreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="DiagnosticsFieldButton" Style="{StaticResource FieldButton}" Tag="Diagnostics"
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DiagnosticsFieldButton" Style="{StaticResource FieldButton}" Tag="Diagnostics"
                             Click="EditField_Click" AutomationProperties.Name="Выявление неисправности (результат дефектовки)">
-                        <StackPanel>
-                            <TextBlock Text="Выявление неисправности (результат дефектовки)" Style="{StaticResource FieldLabel}" />
-                            <TextBlock x:Name="DiagnosticsPreview" TextTrimming="CharacterEllipsis"
+                            <StackPanel>
+                                <TextBlock Text="Выявление неисправности (результат дефектовки)" Style="{StaticResource FieldLabel}" />
+                                <TextBlock x:Name="DiagnosticsPreview" TextTrimming="CharacterEllipsis"
                                        Style="{StaticResource FieldValue}" />
-                        </StackPanel>
-                    </Button>
-                </UniformGrid>
-              </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="1" Margin="0,8,0,0">
                 <TextBlock x:Name="RegistrationStatus" TextWrapping="Wrap" Foreground="{StaticResource ErrorText}" Margin="0,0,0,8">
@@ -315,62 +328,62 @@
                 </Style>
             </Grid.Resources>
             <Border Style="{StaticResource PanelSurface}" Padding="12">
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Компоненты" FontWeight="Bold"
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Компоненты" FontWeight="Bold"
                            Margin="0,0,0,10" />
-                <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
-                    <Button x:Name="AddComponentButton" DockPanel.Dock="Left" Content="Добавить компонент" Click="AddComponent_Click"
+                    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
+                        <Button x:Name="AddComponentButton" DockPanel.Dock="Left" Content="Добавить компонент" Click="AddComponent_Click"
                             Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
-                    <Button x:Name="RemoveComponentButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveComponent_Click"
+                        <Button x:Name="RemoveComponentButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveComponent_Click"
                             IsEnabled="False" Style="{StaticResource FooterButton}" AutomationProperties.Name="Удалить компонент" />
-                </DockPanel>
-                <Grid>
-                    <ListBox x:Name="ComponentsList" SelectionChanged="ServiceSelection_Changed"
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="ComponentsList" SelectionChanged="ServiceSelection_Changed"
                              AutomationProperties.Name="Компоненты" />
-                    <TextBlock Text="Компоненты пока не добавлены" HorizontalAlignment="Center"
+                        <TextBlock Text="Компоненты пока не добавлены" HorizontalAlignment="Center"
                                VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasItems, ElementName=ComponentsList}" Value="False">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
-              </DockPanel>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=ComponentsList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource PanelSurface}" Padding="12">
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Выполняемые работы" FontWeight="Bold"
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Выполняемые работы" FontWeight="Bold"
                            Margin="0,0,0,10" />
-                <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
-                    <Button x:Name="AddWorkButton" DockPanel.Dock="Left" Content="Добавить работу" Click="AddWork_Click"
+                    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,8,0,0">
+                        <Button x:Name="AddWorkButton" DockPanel.Dock="Left" Content="Добавить работу" Click="AddWork_Click"
                             Style="{StaticResource FooterButton}" Margin="0,0,6,0" />
-                    <Button x:Name="RemoveWorkButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveWork_Click"
+                        <Button x:Name="RemoveWorkButton" DockPanel.Dock="Right" Content="Удалить" Click="RemoveWork_Click"
                             IsEnabled="False" Style="{StaticResource FooterButton}" AutomationProperties.Name="Удалить работу" />
-                </DockPanel>
-                <Grid>
-                    <ListBox x:Name="WorksList" SelectionChanged="ServiceSelection_Changed"
+                    </DockPanel>
+                    <Grid>
+                        <ListBox x:Name="WorksList" SelectionChanged="ServiceSelection_Changed"
                              AutomationProperties.Name="Выполняемые работы" />
-                    <TextBlock Text="Работы пока не добавлены" HorizontalAlignment="Center"
+                        <TextBlock Text="Работы пока не добавлены" HorizontalAlignment="Center"
                                VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasItems, ElementName=WorksList}" Value="False">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
-              </DockPanel>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=WorksList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
             </Border>
             <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource PanelSurface}" Padding="8" Margin="0,8,0,0">
                 <DockPanel>

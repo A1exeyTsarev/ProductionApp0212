@@ -34,6 +34,9 @@ namespace ProductionApp.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ExternalInspection")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -63,6 +66,8 @@ namespace ProductionApp.Migrations
 
                     b.HasKey("ProductId");
 
+                    b.HasIndex("CreatedByUserId");
+
                     b.ToTable("Products");
                 });
 
@@ -88,6 +93,32 @@ namespace ProductionApp.Migrations
                     b.ToTable("ProductComponents");
                 });
 
+            modelBuilder.Entity("ProductionApp.Models.ProductHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ProductHistories");
+                });
+
             modelBuilder.Entity("ProductionApp.Models.ProductServiceWork", b =>
                 {
                     b.Property<int>("Id")
@@ -110,6 +141,70 @@ namespace ProductionApp.Migrations
                     b.ToTable("ProductServiceWorks");
                 });
 
+            modelBuilder.Entity("ProductionApp.Models.Role", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Roles");
+                });
+
+            modelBuilder.Entity("ProductionApp.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Position")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("ProductionApp.Models.Product", b =>
+                {
+                    b.HasOne("ProductionApp.Models.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("ProductionApp.Models.ProductComponent", b =>
                 {
                     b.HasOne("ProductionApp.Models.Product", null)
@@ -117,6 +212,25 @@ namespace ProductionApp.Migrations
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ProductionApp.Models.ProductHistory", b =>
+                {
+                    b.HasOne("ProductionApp.Models.Product", "Product")
+                        .WithMany("History")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ProductionApp.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ProductionApp.Models.ProductServiceWork", b =>
@@ -128,11 +242,29 @@ namespace ProductionApp.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ProductionApp.Models.User", b =>
+                {
+                    b.HasOne("ProductionApp.Models.Role", "Role")
+                        .WithMany("Users")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+                });
+
             modelBuilder.Entity("ProductionApp.Models.Product", b =>
                 {
                     b.Navigation("Components");
 
+                    b.Navigation("History");
+
                     b.Navigation("ServiceWorks");
+                });
+
+            modelBuilder.Entity("ProductionApp.Models.Role", b =>
+                {
+                    b.Navigation("Users");
                 });
 #pragma warning restore 612, 618
         }
