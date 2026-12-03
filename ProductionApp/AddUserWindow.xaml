@@ -43,7 +43,7 @@
             <ComboBox x:Name="RoleBox" AutomationProperties.Name="Роль" />
         </StackPanel>
 
-        <TextBlock x:Name="StatusText" Grid.Row="6" Style="{StaticResource HintText}"
+        <TextBlock x:Name="StatusText" Grid.Row="6"
                    Foreground="{StaticResource ErrorText}" TextWrapping="Wrap"
                    VerticalAlignment="Top" Margin="0,4,0,0">
             <TextBlock.Style>
